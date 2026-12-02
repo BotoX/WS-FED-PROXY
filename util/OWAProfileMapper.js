@@ -22,8 +22,9 @@ const fm = {
     'givenname': 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname',
     'surname': 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname',
     'upn': 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn',
-    'groups': 'http://schemas.xmlsoap.org/claims/Group',
     'sid': 'http://schemas.microsoft.com/ws/2008/06/identity/claims/primarysid',
+    'ImmutableID': 'http://schemas.microsoft.com/LiveID/Federation/2008/05/ImmutableID',
+    'authenticationmethod': 'http://schemas.microsoft.com/ws/2008/06/identity/claims/authenticationmethod',
 };
 
 /**
@@ -55,9 +56,15 @@ function OWAProfileMapper (pu) {
 OWAProfileMapper.prototype.getClaims = function () {
     const claims = {};
 
-    claims[fm.nameIdentifier]  = this._pu.id;
+    claims[fm.nameIdentifier] = this._pu.id;
     claims[fm.upn] = this._pu.upn;
     claims[fm.sid] = this._pu.sid;
+    if (this._pu.name !== undefined) claims[fm.name] = this._pu.name;
+    if (this._pu.givenname !== undefined) claims[fm.givenname] = this._pu.givenname;
+    if (this._pu.surname !== undefined) claims[fm.surname] = this._pu.surname;
+    if (this._pu.email !== undefined) claims[fm.email] = this._pu.email;
+    claims[fm.ImmutableID] = this._pu.id;
+    claims[fm.authenticationmethod] = 'http://schemas.microsoft.com/claims/multipleauthn';
 
     return claims;
 };
@@ -82,21 +89,46 @@ OWAProfileMapper.prototype.getNameIdentifier = function () {
  * @param  {Object} pu Passport.js profile
  * @return {[type]}    WsFederation claim identity
  */
-OWAProfileMapper.prototype.metadata = [ {
+OWAProfileMapper.prototype.metadata = [{
+    id: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress',
+    optional: true,
+    displayName: 'E-Mail Address',
+    description: 'The e-mail address of the user',
+}, {
+    id: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname',
+    optional: true,
+    displayName: 'Given Name',
+    description: 'The given name of the user',
+}, {
+    id: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name',
+    optional: true,
+    displayName: 'Name',
+    description: 'The unique name of the user',
+}, {
+    id: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname',
+    optional: true,
+    displayName: 'Surname',
+    description: 'The surname of the user',
+}, {
     id: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier',
-    optional: false,
+    optional: true,
     displayName: 'Name ID',
-    description: 'The unique identifier of the user',
+    description: 'The SAML name identifier of the user',
 }, {
     id: 'http://schemas.microsoft.com/ws/2008/06/identity/claims/primarysid',
     optional: false,
     displayName: 'Primary SID',
-    description: 'The primary SID of the user',
+    description: 'The objectSid of the user in base64',
 }, {
     id: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn',
     optional: false,
-    displayName: 'UPN',
-    description: 'The user principal name (UPN) of the user',
+    displayName: 'User Principal Name',
+    description: 'The UPN (User Principal Name) of the user',
+}, {
+    id: 'http://schemas.microsoft.com/LiveID/Federation/2008/05/ImmutableID',
+    optional: false,
+    displayName: 'ImmutableID',
+    description: 'The objectGUID of the user in Microsoft base64',
 }];
 
 module.exports = OWAProfileMapper;

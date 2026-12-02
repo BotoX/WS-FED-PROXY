@@ -96,10 +96,31 @@ describe('userFromProfile', () => {
     });
 
     test('reads the attribute names from the settings', () => {
-        const p = profile({ attributes: [attribute('userPrincipalName', 'bob@example.com'), attribute('objectSid', SID_B64)] });
-        const user = userFromProfile(p, { upnAttribute: 'userPrincipalName', sidAttribute: 'objectSid', sidBase64: true });
+        const p = profile({
+            attributes: [
+                attribute('userPrincipalName', 'bob@example.com'),
+                attribute('objectSid', SID_B64),
+                attribute('urn:oid:1.3.6.1.4.1.5923.1.1.1.6', 'bob@example.com'),
+                attribute('urn:oid:2.5.4.42', 'Bob'),
+                attribute('urn:oid:2.5.4.4', 'Example'),
+                attribute('urn:oid:0.9.2342.19200300.100.1.3', 'bob@example.com'),
+            ],
+        });
+        const user = userFromProfile(p, {
+            upnAttribute: 'userPrincipalName',
+            sidAttribute: 'objectSid',
+            sidBase64: true,
+            nameAttribute: 'urn:oid:1.3.6.1.4.1.5923.1.1.1.6',
+            givennameAttribute: 'urn:oid:2.5.4.42',
+            surnameAttribute: 'urn:oid:2.5.4.4',
+            emailAttribute: 'urn:oid:0.9.2342.19200300.100.1.3',
+        });
         expect(user.upn).toBe('bob@example.com');
         expect(user.sid).toBe(SID);
+        expect(user.name).toBe('bob@example.com');
+        expect(user.givenname).toBe('Bob');
+        expect(user.surname).toBe('Example');
+        expect(user.email).toBe('bob@example.com');
     });
 
     test('does not take a claim from a built-in profile field of the same name', () => {

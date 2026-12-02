@@ -47,11 +47,11 @@ function verifySignature(wresult) {
     return sig.checkSignature(assertion);
 }
 
-async function issue(sessionWsfedArgs, query = {}, user) {
+async function issue(sessionWsfedArgs, query = {}, user, appOpts = {}) {
     let res;
     jest.isolateModules(() => {
         const buildApp = require('./helpers/buildApp');
-        res = request(buildApp({ authenticated: true, sessionWsfedArgs, user })).get('/wsfed').query(query);
+        res = request(buildApp({ authenticated: true, sessionWsfedArgs, user, ...appOpts })).get('/wsfed').query(query);
     });
     return res;
 }
@@ -190,5 +190,47 @@ describe('token response form (WS-Federation 1.2 §13.6.2)', () => {
         const res = await issue({ wa: 'wsignin1.0', wtrealm: REALM });
         expect(res.text).toContain('document.forms[0].submit();');
         expect(res.text).not.toContain('setTimeout');
+    });
+});
+
+describe('Microsoft 365 WS-Fed realm handling', () => {
+    const M365_REALM = 'urn:federation:MicrosoftOnline';
+    const M365_POST = 'https://login.microsoftonline.com/login.srf';
+
+    test('maps urn:federation:MicrosoftOnline to the M365 POST endpoint while preserving the URN audience', async () => {
+        const res = await issue(
+            { wa: 'wsignin1.0', wtrealm: M365_REALM },
+            {},
+            undefined,
+            { WSFED_ALLOWED_REALMS: 'https://login.microsoftonline.com' },
+        );
+        expect(res.status).toBe(200);
+        expect(res.text).toContain(`action="${M365_POST}"`);
+        const wresult = hiddenInput(res.text, 'wresult');
+        expect(wresult).toContain(`<saml:Audience>${M365_REALM}</saml:Audience>`);
+        expect(verifySignature(wresult)).toBe(true);
+    });
+
+    test('rejects urn:federation:MicrosoftOnline when login.microsoftonline.com is not in WSFED_ALLOWED_REALMS', async () => {
+        const res = await issue(
+            { wa: 'wsignin1.0', wtrealm: M365_REALM },
+            {},
+            undefined,
+            { WSFED_ALLOWED_REALMS: 'https://exchange.corp' },
+        );
+        expect(res.status).toBe(403);
+    });
+
+    test('honors explicit WSFED_AUDIENCE override', async () => {
+        const res = await issue(
+            { wa: 'wsignin1.0', wtrealm: REALM },
+            {},
+            undefined,
+            { WSFED_AUDIENCE: 'urn:custom:audience' },
+        );
+        expect(res.status).toBe(200);
+        const wresult = hiddenInput(res.text, 'wresult');
+        expect(wresult).toContain('<saml:Audience>urn:custom:audience</saml:Audience>');
+        expect(verifySignature(wresult)).toBe(true);
     });
 });

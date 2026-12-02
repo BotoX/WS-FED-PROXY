@@ -85,6 +85,10 @@ const wsfedRouter = require('./routes/wsfed');
     app.set('SAML2_IDP', process.env.SAML2_IDP || 'https://localhost:8443/auth/realms/master/protocol/saml');
     app.set('SAML2_CLAIMS_UPN', process.env.SAML2_CLAIMS_UPN || 'upn');
     app.set('SAML2_CLAIMS_SID', process.env.SAML2_CLAIMS_SID || 'sid');
+    app.set('SAML2_CLAIMS_NAME', process.env.SAML2_CLAIMS_NAME || 'urn:oid:1.3.6.1.4.1.5923.1.1.1.6');
+    app.set('SAML2_CLAIMS_GIVENNAME', process.env.SAML2_CLAIMS_GIVENNAME || 'urn:oid:2.5.4.42');
+    app.set('SAML2_CLAIMS_SURNAME', process.env.SAML2_CLAIMS_SURNAME || 'urn:oid:2.5.4.4');
+    app.set('SAML2_CLAIMS_EMAIL', process.env.SAML2_CLAIMS_EMAIL || 'urn:oid:0.9.2342.19200300.100.1.3');
     const sidBase64 = (process.env.SAML2_CLAIMS_SID_BASE64 || 'true').trim().toLowerCase();
     if (sidBase64 !== 'true' && sidBase64 !== 'false') {
         console.error('FATAL: SAML2_CLAIMS_SID_BASE64 must be "true" or "false"');
@@ -121,6 +125,7 @@ const wsfedRouter = require('./routes/wsfed');
     app.set('SAML2_IDP_ISSUER', process.env.SAML2_IDP_ISSUER || '');
     app.set('SAML2_ROOT', process.env.SAML2_ROOT || '/saml2');
     app.set('WSFED_ISSUER', process.env.WSFED_ISSUER || 'https://localhost:3000/wsfed');
+    app.set('WSFED_AUDIENCE', process.env.WSFED_AUDIENCE || '');
     app.set('WSFED_CERT', process.env.WSFED_CERT || 'exchange.crt');
     app.set('WSFED_KEY', process.env.WSFED_KEY || 'exchange.key');
     app.set('WSFED_PKCS7', process.env.WSFED_PKCS7 || 'exchange.p7b');
@@ -378,6 +383,10 @@ function samlVerify(profile, done) {
             upnAttribute: app.get('SAML2_CLAIMS_UPN'),
             sidAttribute: app.get('SAML2_CLAIMS_SID'),
             sidBase64:    app.get('SAML2_CLAIMS_SID_BASE64'),
+            nameAttribute: app.get('SAML2_CLAIMS_NAME'),
+            givennameAttribute: app.get('SAML2_CLAIMS_GIVENNAME'),
+            surnameAttribute: app.get('SAML2_CLAIMS_SURNAME'),
+            emailAttribute: app.get('SAML2_CLAIMS_EMAIL'),
             idpIssuer:    app.get('SAML2_IDP_ISSUER') || undefined,
         });
     } catch (err) {

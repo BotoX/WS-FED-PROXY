@@ -601,4 +601,34 @@ describe('GET /wsfed?wa=wsignin1.0 — no second hop on this proxy', () => {
         expect(res.status).toBe(403);
         expect(passport.authenticate).not.toHaveBeenCalled();
     });
+
+    test('accepts urn:federation:MicrosoftOnline when login.microsoftonline.com is allowlisted', async () => {
+        const app = buildApp({ WSFED_ALLOWED_REALMS: 'https://login.microsoftonline.com' });
+        const res = await request(app).get('/wsfed').query({
+            wa: 'wsignin1.0',
+            wtrealm: 'urn:federation:MicrosoftOnline',
+            wreply: 'https://login.microsoftonline.com/login.srf',
+        });
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toMatch('https://idp.example.com/sso');
+    });
+
+    test('rejects urn:federation:MicrosoftOnline when login.microsoftonline.com is not allowlisted', async () => {
+        const app = buildApp({ WSFED_ALLOWED_REALMS: 'https://exchange.corp' });
+        const res = await request(app).get('/wsfed').query({
+            wa: 'wsignin1.0',
+            wtrealm: 'urn:federation:MicrosoftOnline',
+        });
+        expect(res.status).toBe(403);
+    });
+
+    test('rejects urn:federation:MicrosoftOnline with a wreply on another origin', async () => {
+        const app = buildApp({ WSFED_ALLOWED_REALMS: 'https://login.microsoftonline.com,https://exchange.corp' });
+        const res = await request(app).get('/wsfed').query({
+            wa: 'wsignin1.0',
+            wtrealm: 'urn:federation:MicrosoftOnline',
+            wreply: 'https://exchange.corp/owa/',
+        });
+        expect(res.status).toBe(403);
+    });
 });

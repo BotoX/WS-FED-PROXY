@@ -37,6 +37,20 @@ function signingFiles(req) {
 const WSFED_PARAMS = ['wa', 'wtrealm', 'wreply', 'wctx', 'wfresh'];
 // one year, in minutes
 const MAX_WFRESH_MINUTES = 525600;
+const M365_REALM = 'urn:federation:MicrosoftOnline';
+const M365_POST_URL = 'https://login.microsoftonline.com/login.srf';
+
+// Microsoft 365 sends a URN wtrealm instead of an HTTPS endpoint URL.
+// Map it to the M365 login endpoint for allowlist, wreply, POST, and sign-out
+// checks while keeping the URN as the SAML token audience.
+function normalizeM365Realm(params) {
+    if (params.wtrealm !== M365_REALM) return params;
+    return {
+        ...params,
+        wtrealm: M365_POST_URL,
+        audience: params.audience || M365_REALM,
+    };
+}
 
 // WS-Federation 1.2 §13.2.2: wfresh is the maximum age of the authentication, in minutes.
 // Returns "ok", "reauth" (ask the IdP again, one time) or "stale".
@@ -162,17 +176,18 @@ function signIn(req, res, next, query) {
     if (query.wtrealm === undefined) {
         return next(createError(400, 'wtrealm is required for wsignin1.0'));
     }
+    const normalized = normalizeM365Realm(query);
     const allowedOrigins = req.app.get('WSFED_ALLOWED_REALMS') || [];
-    if (!isRealmAllowed(query.wtrealm, allowedOrigins)) {
+    if (!isRealmAllowed(normalized.wtrealm, allowedOrigins)) {
         return next(createError(403, `wtrealm not in allowlist: ${query.wtrealm}`));
     }
-    if (!isWreplyAllowed(query.wreply, query.wtrealm, allowedOrigins)) {
-        return next(createError(403, `wreply origin not allowed: ${query.wreply}`));
+    if (!isWreplyAllowed(normalized.wreply, normalized.wtrealm, allowedOrigins)) {
+        return next(createError(403, `wreply origin not allowed: ${normalized.wreply}`));
     }
-    if (query.wfresh !== undefined && (!/^\d+$/.test(query.wfresh) || Number(query.wfresh) > MAX_WFRESH_MINUTES)) {
+    if (normalized.wfresh !== undefined && (!/^\d+$/.test(normalized.wfresh) || Number(normalized.wfresh) > MAX_WFRESH_MINUTES)) {
         return next(createError(400, `wfresh must be a whole number of minutes from 0 to ${MAX_WFRESH_MINUTES}`));
     }
-    req.session.wsfed_args = { ...query, authRequestedAt: Date.now() };
+    req.session.wsfed_args = { ...normalized, authRequestedAt: Date.now() };
     // express-session stores the session before the redirect is sent
     return startSamlLogin(req, res, next);
 }
@@ -183,7 +198,8 @@ function continueSignIn(req, res, next) {
         // re-validate: the allowlist may have changed since entry, and wreply
         // is what getPostURL() below hands the signed token to
         const allowedOrigins = req.app.get('WSFED_ALLOWED_REALMS') || [];
-        const args = req.session.wsfed_args;
+        const args = normalizeM365Realm(req.session.wsfed_args);
+        req.session.wsfed_args = args;
         if (!isRealmAllowed(args.wtrealm, allowedOrigins)) {
             return next(createError(403, `wtrealm not in allowlist: ${args.wtrealm}`));
         }
@@ -243,7 +259,7 @@ router.get('/', (req, res, next) => {
         key,
         // explicit — the library defaults to 8 hours
         lifetime: res.locals.tokenLifetime,
-        audience: args.wtrealm,
+        audience: req.app.get('WSFED_AUDIENCE') || args.audience || args.wtrealm,
         wctx: args.wctx,
         profileMapper: profileMapper,
         responseHandler: function (res, postUrl, _wctx, wresult) {

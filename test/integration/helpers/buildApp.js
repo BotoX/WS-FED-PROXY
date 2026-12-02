@@ -35,6 +35,7 @@ function buildApp(opts = {}) {
     app.set('SAML2_ROOT', opts.SAML2_ROOT || '/saml2');
     app.set('WSFED_ROOT', opts.WSFED_ROOT || '/wsfed');
     app.set('WSFED_ISSUER', opts.WSFED_ISSUER || 'https://proxy.example.com/wsfed');
+    app.set('WSFED_AUDIENCE', opts.WSFED_AUDIENCE || '');
     // app.js reads these at startup (util/signingFiles.js); the fixtures stand in here
     app.set('WSFED_SIGNING', readSigningFiles(path.join(__dirname, '../../fixtures'), {
         cert: 'test-cert.pem', key: 'test-cert.key', pkcs7: 'test-cert.pem',

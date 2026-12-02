@@ -58,6 +58,13 @@ function requiredAttribute(assertion, name, claim) {
     return values[0];
 }
 
+function optionalAttribute(assertion, name) {
+    if (!name) return undefined;
+    const values = attributeValues(assertion, name);
+    if (values.length === 0) return undefined;
+    return typeof values[0] === 'string' && values[0] !== '' ? values[0] : undefined;
+}
+
 /** @throws {ClaimError} */
 function parseSid(raw, base64) {
     let sid = raw;
@@ -80,10 +87,10 @@ function parseSid(raw, base64) {
  * NameID, UPN and SID are required. Exchange claims-based authentication
  * needs the UPN and primary SID claims in every token.
  *
- * @param {{upnAttribute: string, sidAttribute: string, sidBase64: boolean, idpIssuer?: string}} settings
+ * @param {{upnAttribute: string, sidAttribute: string, sidBase64: boolean, nameAttribute?: string, givennameAttribute?: string, surnameAttribute?: string, emailAttribute?: string, idpIssuer?: string}} settings
  * @throws {ClaimError}
  */
-function userFromProfile(profile, { upnAttribute, sidAttribute, sidBase64, idpIssuer }) {
+function userFromProfile(profile, { upnAttribute, sidAttribute, sidBase64, nameAttribute, givennameAttribute, surnameAttribute, emailAttribute, idpIssuer }) {
     const assertion = typeof profile.getAssertion === 'function' ? profile.getAssertion() : undefined;
     if (!assertion || !assertion.Assertion) throw new ClaimError('profile has no assertion');
     // node-saml checks idpIssuer on logout messages only. The sign-in assertion is checked here.
@@ -103,6 +110,14 @@ function userFromProfile(profile, { upnAttribute, sidAttribute, sidBase64, idpIs
     user.sessionIndex = profile.sessionIndex;
     user.upn = requiredAttribute(assertion, upnAttribute, 'UPN');
     user.sid = parseSid(requiredAttribute(assertion, sidAttribute, 'SID'), sidBase64);
+    const name = optionalAttribute(assertion, nameAttribute);
+    const givenname = optionalAttribute(assertion, givennameAttribute);
+    const surname = optionalAttribute(assertion, surnameAttribute);
+    const email = optionalAttribute(assertion, emailAttribute);
+    if (name !== undefined) user.name = name;
+    if (givenname !== undefined) user.givenname = givenname;
+    if (surname !== undefined) user.surname = surname;
+    if (email !== undefined) user.email = email;
     const authnStatement = assertion.Assertion.AuthnStatement;
     const authn = authnStatement && authnStatement[0] && authnStatement[0].$;
     // wfresh compares this with the requested maximum age (WS-Federation 1.2 §13.2.2)
